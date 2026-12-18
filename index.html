@@ -20,7 +20,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-be
 h1{font:28px/1.05 var(--px);color:var(--acc);margin:0;text-shadow:0 0 12px #9cff3c66}
 .sig{font:11px/1.4 var(--px);color:var(--dim)}
 </style>
-<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.01</div></header>
+<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.02</div></header>
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,280px);gap:20px;justify-content:center;max-width:1240px;margin:0 auto;padding:6px 16px 24px}
@@ -49,11 +49,12 @@ aside kbd{font:11px var(--px);color:var(--ink);background:#05070f;border:1px sol
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{background:#2a3570;color:var(--ink)}
 .hud .fs{padding:8px 10px;min-height:36px;font-size:10px;background:#2a3570;color:var(--ink)}
-#game:fullscreen{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);border:0;border-radius:0;padding:10px}
-#game:fullscreen .hud{width:min(100vw - 24px,100vh - 70px)}
-#game:fullscreen .screen{width:min(100vw - 24px,100vh - 70px)}
-#game:fullscreen .pad{display:none}
-@media(pointer:coarse){#game:fullscreen .pad{display:grid;position:fixed;right:12px;bottom:12px;opacity:.75}}
+#game.big{position:fixed;inset:0;z-index:50;margin:0;overflow:auto}
+#game:fullscreen,#game.big{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);border:0;border-radius:0;padding:10px}
+#game:fullscreen .hud,#game.big .hud{width:min(100vw - 24px,100vh - 70px)}
+#game:fullscreen .screen,#game.big .screen{width:min(100vw - 24px,100vh - 70px)}
+#game:fullscreen .pad,#game.big .pad{display:none}
+@media(pointer:coarse){#game:fullscreen .pad,#game.big .pad{display:grid;position:fixed;right:12px;bottom:12px;opacity:.75}}
 .top{margin:0 0 18px;padding:0;list-style:none;font:11px/1 var(--px)}
 .top li{display:grid;grid-template-columns:2.4em 4em 1fr 3em;gap:6px;padding:6px 0;border-bottom:1px solid #2a3570}
 .top li:first-child{color:#ffd23f}
@@ -151,7 +152,17 @@ function initLanes(){
 initLanes();
 
 let st='start',score=0,hi=0,lvl=1,lives=3,frog,tLeft=TMAX,filled=[0,0,0,0,0],fly=null,flyT=6,best=12,deathT=0,deathKind='',time=0,mute=false,banner='',bannerT=0,nextLife=10000;
-try{hi=+localStorage.getItem('zabiSkokHi')||0}catch(e){}
+let top=[],newIdx=-1;
+try{top=JSON.parse(localStorage.getItem('zabiSkokTop')||'[]');if(!Array.isArray(top))top=[]}catch(e){top=[]}
+try{hi=Math.max(+localStorage.getItem('zabiSkokHi')||0,top[0]?.s||0)}catch(e){}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function saveTop(){try{localStorage.setItem('zabiSkokTop',JSON.stringify(top))}catch(e){}}
+function topHtml(){
+ if(!top.length)return '<li style="display:block;color:var(--dim)">Jeszcze brak wyników</li>';
+ return top.map((r,i)=>`<li class="${i===newIdx?'new':''}"><span>${i+1}.</span><span>${esc(r.n)}</span><span class="s">${esc(r.s)}</span><span class="l">P${esc(r.l)}</span></li>`).join('');
+}
+function renderTop(){document.getElementById('top').innerHTML=topHtml()}
+const qualifies=s=>s>0&&(top.length<10||s>top[top.length-1].s);
 
 /* ---------- dźwięk ---------- */
 let ac;
@@ -216,7 +227,7 @@ function update(dt){
  if(bannerT>0)bannerT-=dt;
  if(st==='dying'){
   deathT-=dt;
-  if(deathT<=0){lives--;if(lives<=0){st='over';saveHi();showOv('Koniec gry','Wynik: '+score+(score>=hi&&score>0?'<br>Nowy rekord!':''),'Jeszcze raz')}else{st='play';newFrog()}}
+  if(deathT<=0){lives--;if(lives<=0)gameOver();else{st='play';newFrog()}}
   return;
  }
  if(st!=='play')return;
@@ -381,11 +392,30 @@ function drawHud(){
 }
 
 /* ---------- nakładka ---------- */
-const ov=$('ov');
-function showOv(t,p,b){$('ovT').textContent=t;$('ovP').innerHTML=p;$('go').textContent=b;ov.hidden=false}
+const ov=$('ov'),nm=$('nm'),ovL=$('ovL');
+function showOv(t,p,b,list){$('ovT').textContent=t;$('ovP').innerHTML=p;$('go').textContent=b;nm.hidden=true;ovL.innerHTML=list?topHtml():'';ovL.hidden=!list;ov.hidden=false}
 function hideOv(){ov.hidden=true}
+function gameOver(){
+ saveHi();
+ if(qualifies(score)){
+  st='name';
+  showOv('Nowy rekord!','Wynik: '+score+'<br>Wpisz swoje inicjały','Zapisz',false);
+  nm.hidden=false;nm.value='';setTimeout(()=>nm.focus(),50);
+  beep(784,.15);setTimeout(()=>beep(1047,.25),150);
+ }else{st='over';newIdx=-1;showOv('Koniec gry','Wynik: '+score,'Jeszcze raz',true)}
+}
+function saveName(){
+ const n=(nm.value.toUpperCase().replace(/[^A-ZĄĆĘŁŃÓŚŹŻ0-9]/g,'')+'---').slice(0,3);
+ const rec={n,s:score,l:lvl};
+ top.push(rec);top.sort((a,b)=>b.s-a.s);top=top.slice(0,10);newIdx=top.indexOf(rec);
+ saveTop();renderTop();
+ st='over';showOv('Koniec gry','Wynik: '+score,'Jeszcze raz',true);
+}
+nm.addEventListener('input',()=>{nm.value=nm.value.toUpperCase().replace(/[^A-ZĄĆĘŁŃÓŚŹŻ0-9]/g,'').slice(0,3)});
+nm.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveName()}});
 function startOrResume(){
- if(st==='start'||st==='over')newGame();
+ if(st==='name'){saveName();return}
+ if(st==='start'||st==='over'){newIdx=-1;renderTop();newGame()}
  else if(st==='paused'){st='play';hideOv()}
 }
 $('go').addEventListener('click',()=>{beep(1,.01);startOrResume()});
@@ -398,7 +428,23 @@ $('snd').addEventListener('click',e=>{mute=!mute;e.target.textContent='Dźwięk:
 
 /* ---------- sterowanie ---------- */
 const KEYS={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+const gameEl=$('game'),fsB=$('fs');
+function fsLabel(){fsB.textContent=(document.fullscreenElement||gameEl.classList.contains('big'))?'Zamknij':'Pełny ekran'}
+function bigOn(){gameEl.classList.add('big');document.body.style.overflow='hidden';fsLabel()}
+function bigOff(){gameEl.classList.remove('big');document.body.style.overflow='';fsLabel()}
+function toggleFs(){
+ if(document.fullscreenElement){try{document.exitFullscreen()}catch(e){}return}
+ if(gameEl.classList.contains('big')){bigOff();return}
+ let p;
+ try{p=(gameEl.requestFullscreen||gameEl.webkitRequestFullscreen)?.call(gameEl)}catch(e){p=null}
+ if(p&&p.then)p.catch(bigOn);else if(!document.fullscreenElement)setTimeout(()=>{if(!document.fullscreenElement)bigOn()},150);
+}
+fsB.addEventListener('click',toggleFs);
+document.addEventListener('fullscreenchange',fsLabel);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&gameEl.classList.contains('big'))bigOff()});
 addEventListener('keydown',e=>{
+ if(st==='name')return;
+ if(e.key==='f'||e.key==='F'){toggleFs();return}
  const k=KEYS[e.key];
  if(k){e.preventDefault();if(!e.repeat)move(...k);return}
  if(e.key==='Enter'||e.key===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();startOrResume()}
@@ -423,6 +469,7 @@ function loop(t){
  requestAnimationFrame(loop);
 }
 newFrog();
+renderTop();
 const boot=d=>{if(d&&d.hi>hi){hi=d.hi;saveHi()}};
 window.claude?.hot?.snapshot?.(()=>({hi}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
