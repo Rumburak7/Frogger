@@ -20,7 +20,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-be
 h1{font:28px/1.05 var(--px);color:var(--acc);margin:0;text-shadow:0 0 12px #9cff3c66}
 .sig{font:11px/1.4 var(--px);color:var(--dim)}
 </style>
-<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.06</div></header>
+<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.07</div></header>
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:20px;max-width:1700px;margin:0 auto;padding:6px 16px 24px}
@@ -110,6 +110,7 @@ aside kbd{font:11px var(--px);color:var(--ink);background:#05070f;border:1px sol
    <li>Skok do przodu: 10</li>
    <li>Żaba w domku: 50 + 10 za każdą sekundę czasu</li>
    <li>Mucha w domku: 200</li>
+   <li>Różowa żabka z kłody doprowadzona do domku: 200</li>
    <li>Wszystkie 4 domki: 1000 i szybszy poziom</li>
    <li>Co 10 000 punktów: dodatkowe życie</li>
   </ul>
@@ -194,7 +195,7 @@ function initLanes(){
 }
 
 let st='start',score=0,hi=0,lvl=1,lives=3,frog,tLeft=TMAX,filled=[0,0,0,0],fly=null,flyT=6,best=START,deathT=0,deathKind='',time=0,mute=false,banner='',bannerT=0,nextLife=10000;
-let top=[],newIdx=-1;
+let top=[],newIdx=-1,lady=null,ladyT=8;
 try{top=JSON.parse(localStorage.getItem('zabiSkokTop')||'[]');if(!Array.isArray(top))top=[]}catch(e){top=[]}
 try{hi=Math.max(+localStorage.getItem('zabiSkokHi')||0,top[0]?.s||0)}catch(e){}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -224,8 +225,8 @@ const sLevel=()=>{[523,659,784,1047,784,1047].forEach((f,i)=>setTimeout(()=>beep
 
 /* ---------- logika ---------- */
 const colX=c=>(c+.5)*STEP;
-function newFrog(){frog={cx:colX(12),r:START,hop:0,fcx:colX(12),fr:START,flip:false};best=START;tLeft=TMAX}
-function newGame(){score=0;lvl=1;lives=3;filled=[0,0,0,0];fly=null;nextLife=10000;initLanes();newFrog();st='play';showBanner('Poziom 1');hideOv()}
+function newFrog(){lady=lady&&lady.carried?null:lady;frog={cx:colX(12),r:START,hop:0,fcx:colX(12),fr:START,flip:false};best=START;tLeft=TMAX}
+function newGame(){lady=null;ladyT=8;score=0;lvl=1;lives=3;filled=[0,0,0,0];fly=null;nextLife=10000;initLanes();newFrog();st='play';showBanner('Poziom 1');hideOv()}
 function showBanner(t){banner=t;bannerT=1.6}
 function addScore(n){score+=n;if(score>=nextLife){lives++;nextLife+=10000;showBanner('+1 życie');beep(990,.3,'triangle',.05)}if(score>hi){hi=score;saveHi()}}
 function saveHi(){try{localStorage.setItem('zabiSkokHi',hi)}catch(e){}}
@@ -247,12 +248,32 @@ function home(){
  if(i<0||filled[i]){die('hedge');return}
  filled[i]=1;addScore(50+Math.floor(tLeft)*10);
  if(fly&&fly.i===i){addScore(200);fly=null;showBanner('Mucha +200')}
+ if(lady&&lady.carried){addScore(200);lady=null;ladyT=10;showBanner('Żabka +200');setTimeout(()=>beep(1320,.2,'triangle',.05),300)}
  sHome();
  if(filled.every(Boolean)){addScore(1000);lvl++;filled=[0,0,0,0];fly=null;showBanner('Poziom '+lvl);setTimeout(sLevel,350)}
  newFrog();
 }
-function die(k){if(st!=='play')return;st='dying';deathT=1.2;deathKind=k;sDie()}
+function die(k){if(st!=='play')return;if(lady&&lady.carried){lady=null;ladyT=8}st='dying';deathT=1.2;deathKind=k;sDie()}
 
+/* różowa żabka: pojawia się na kłodzie, trzeba do niej doskoczyć i zanieść do domku */
+function ladyX(){return lady.it.x+lady.it.w/2+Math.sin(lady.t*1.6)*Math.max(0,lady.it.w/2-34)}
+function updateLady(dt){
+ if(!lady){
+  ladyT-=dt;
+  if(ladyT<=0){
+   const L=byRow[1+(Math.random()*4|0)],c=L.items.filter(it=>!it.d&&it.x>60&&it.x+it.w<W-60);
+   if(c.length){lady={it:c[Math.random()*c.length|0],r:L.r,t:0,life:12,carried:false};beep(880,.08,'triangle',.04)}
+   ladyT=4;
+  }
+  return;
+ }
+ if(lady.carried)return;
+ lady.t+=dt;lady.life-=dt;
+ const x=ladyX();
+ if(lady.life<=0||x<0||x>W){lady=null;ladyT=8+Math.random()*6;return}
+ if(frog.r===lady.r&&frog.hop===0&&Math.abs(frog.cx-x)<44){lady.carried=true;showBanner('Masz żabkę!');beep(990,.1,'triangle',.05);setTimeout(()=>beep(1320,.15,'triangle',.05),100)}
+}
+function drawLady(cx,cy,h){g.save();g.filter='hue-rotate(205deg) saturate(1.4)';drawFrog(cx,cy,h);g.restore()}
 function update(dt){
  time+=dt;
  const m=mul();
@@ -268,6 +289,7 @@ function update(dt){
   if(fly){fly=null;flyT=4+Math.random()*5}
   else{const free=HOUSES.map((_,i)=>i).filter(i=>!filled[i]);if(free.length){fly={i:free[Math.random()*free.length|0]};flyT=5}else flyT=3}
  }
+ updateLady(dt);
  tLeft-=dt;if(tLeft<=0){tLeft=0;die('time');return}
  if(frog.hop>0)frog.hop=Math.max(0,frog.hop-dt);
  const r=frog.r,L=byRow[r];
@@ -344,11 +366,13 @@ function draw(){
  }
  HOUSES.forEach((hx,i)=>{if(filled[i])drawFrog(hx,ROWY[0]+4,50)});
  if(fly)drawFly(HOUSES[fly.i],ROWY[0]-6+Math.sin(time*4)*4);
+ if(lady&&!lady.carried){const blink=lady.life<3&&Math.sin(time*20)>0;if(!blink)drawLady(ladyX(),ROWY[lady.r]-6,56)}
  if(frog&&(st==='play'||st==='paused')){
   let cx=frog.cx,cy=ROWY[frog.r],s=1;
   if(frog.hop>0){const p=1-frog.hop/HOP;cx=frog.fcx+(frog.cx-frog.fcx)*p;cy=ROWY[frog.fr]+(ROWY[frog.r]-ROWY[frog.fr])*p-Math.sin(p*Math.PI)*16;s=1+Math.sin(p*Math.PI)*.15}
   g.fillStyle='rgba(0,0,0,.28)';g.beginPath();g.ellipse(cx,ROWY[frog.r]+FH*.42,FW()*.42,7,0,0,7);g.fill();
   g.save();g.shadowColor='rgba(255,255,160,.95)';g.shadowBlur=14;drawFrog(cx,cy,FH*s,frog.flip);g.restore();
+  if(lady&&lady.carried)drawLady(cx,cy-FH*.45,44);
  }
  if(st==='dying')drawDeath(frog.cx,ROWY[frog.r]);
  if(bannerT>0&&st!=='start'){
