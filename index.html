@@ -20,7 +20,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-be
 h1{font:28px/1.05 var(--px);color:var(--acc);margin:0;text-shadow:0 0 12px #9cff3c66}
 .sig{font:11px/1.4 var(--px);color:var(--dim)}
 </style>
-<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.04</div></header>
+<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.05</div></header>
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:20px;max-width:1700px;margin:0 auto;padding:6px 16px 24px}
@@ -116,6 +116,7 @@ aside kbd{font:11px var(--px);color:var(--ink);background:#05070f;border:1px sol
   <h3>Uwaga</h3>
   <ul>
    <li>W wodzie żaba tonie – skacz po kłodach</li>
+   <li>Niektóre kłody toną! Gdy lecą z nich bąbelki, uciekaj</li>
    <li>Nie wypłyń za krawędź ekranu</li>
   </ul>
   <div class="row"><button id="snd">Dźwięk: wł.</button><button id="ps">Pauza</button></div>
@@ -157,10 +158,10 @@ const START=11;
 const HOUSES=[220,607,1045,1395];
 const isRiver=r=>r>=1&&r<=4,isRoad=r=>r>=6&&r<=10;
 const LANES=[
- {r:1,v:-70,k:'log',spr:['log_c','log_a'],n:6,h:44},
+ {r:1,v:-70,k:'log',spr:['log_c','log_a'],n:6,h:44,dive:[2,5]},
  {r:2,v:95,k:'log',spr:['log_e'],n:4,h:46},
- {r:3,v:-60,k:'log',spr:['log_d','log_b'],n:5,h:46},
- {r:4,v:80,k:'log',spr:['log_a','log_c'],n:6,h:44},
+ {r:3,v:-60,k:'log',spr:['log_d','log_b'],n:5,h:46,dive:[1]},
+ {r:4,v:80,k:'log',spr:['log_a','log_c'],n:6,h:44,dive:[0,3]},
  {r:6,v:-80,k:'car',spr:['truck_red','truck_blue','truck_green','truck_yellow'],n:4,h:68},
  {r:7,v:160,k:'car',spr:['car_red','car_cyan'],n:3,h:56},
  {r:8,v:-110,k:'car',spr:['car_yellow','car_purple','car_blue'],n:5,h:56},
@@ -168,10 +169,17 @@ const LANES=[
  {r:10,v:-70,k:'car',spr:['car_blue','car_pink','car_cyan','car_red'],n:6,h:56}
 ];
 const S={},byRow={};
+/* tonące kłody: pływa 3,2 s, bąbelki 0,8 s, tonie 0,6 s, pod wodą 0,8 s, wypływa 0,6 s */
+function dive(it){
+ if(!it.d)return{d:0,warn:0};const t=(time+it.ph)%6;
+ if(t<3.2)return{d:0,warn:0};if(t<4)return{d:0,warn:1};
+ if(t<4.6)return{d:(t-4)/.6,warn:0};if(t<5.4)return{d:1,warn:0};return{d:1-(t-5.4)/.6,warn:0};
+}
+const sunk=it=>dive(it).d>.65;
 const sw=(s,h)=>S[s].width*h/S[s].height;
 function initLanes(){
  for(const L of LANES){
-  L.items=[...Array(L.n)].map((_,i)=>{const s=L.spr[i%L.spr.length];return{s,w:sw(s,L.h),x:0}});
+  L.items=[...Array(L.n)].map((_,i)=>{const s=L.spr[i%L.spr.length];return{s,w:sw(s,L.h),x:0,d:(L.dive||[]).includes(i),ph:Math.random()*6}});
   const mw=Math.max(...L.items.map(i=>i.w));
   L.lo=-mw-60;L.span=W+mw+160;
   L.items.forEach((it,i)=>it.x=L.lo+i*L.span/L.n+Math.random()*30);
@@ -259,7 +267,7 @@ function update(dt){
  const r=frog.r,L=byRow[r];
  if(isRiver(r)&&frog.hop===0){
   const it=L.items.find(it=>frog.cx>it.x+12&&frog.cx<it.x+it.w-12);
-  if(!it){die('water');return}
+  if(!it||sunk(it)){die('water');return}
   frog.cx+=L.v*m*dt;
   if(frog.cx<12||frog.cx>W-12){die('water');return}
  }
@@ -285,6 +293,17 @@ function drawFly(cx,cy){
  g.fillStyle='#111';g.beginPath();g.ellipse(cx,cy,5,8,0,0,7);g.fill();
  g.fillStyle='#ff3030';g.fillRect(cx-4,cy-8,3,3);g.fillRect(cx+1,cy-8,3,3);
 }
+function drawRipple(cx,cy,w){
+ g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;
+ const k=(time*1.5)%1;
+ for(const r of[k,(k+.5)%1]){g.globalAlpha=1-r;g.beginPath();g.ellipse(cx,cy,w*.25+r*w*.3,8+r*10,0,0,7);g.stroke()}
+ g.globalAlpha=1;
+}
+function drawBubbles(x,cy,w){
+ g.fillStyle='rgba(255,255,255,.85)';
+ for(let i=0;i<6;i++){const bx=x+w*(.12+i*.15),ph=(time*2+i*.37)%1;g.globalAlpha=1-ph;g.beginPath();g.arc(bx,cy+14-ph*30,3+i%3,0,7);g.fill()}
+ g.globalAlpha=1;
+}
 function drawDeath(cx,cy){
  const p=1-deathT/1.2;
  if(deathKind==='water'){
@@ -304,7 +323,15 @@ function draw(){
   const y=ROWY[L.r]-L.h/2;
   for(const it of L.items){
    if(it.x>W||it.x+it.w<0)continue;
-   if(L.k==='log'){g.fillStyle='rgba(0,40,90,.25)';g.beginPath();g.ellipse(it.x+it.w/2,ROWY[L.r]+L.h*.42,it.w/2,6,0,0,7);g.fill()}
+   if(L.k==='log'){
+    const{d,warn}=dive(it);
+    if(d>=1){drawRipple(it.x+it.w/2,ROWY[L.r],it.w);continue}
+    const wob=warn?Math.sin(time*40)*2:0;
+    g.fillStyle='rgba(0,40,90,.25)';g.beginPath();g.ellipse(it.x+it.w/2,ROWY[L.r]+L.h*.42,it.w/2,6,0,0,7);g.fill();
+    g.globalAlpha=1-d*.8;drawSprite(it.s,it.x+wob,y+d*12,it.w,L.h*(1-d*.35),false);g.globalAlpha=1;
+    if(warn||d>0)drawBubbles(it.x,ROWY[L.r],it.w);
+    continue;
+   }
    drawSprite(it.s,it.x,y,it.w,L.h,L.k==='car'&&L.v>0);
   }
  }
