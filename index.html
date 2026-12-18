@@ -20,7 +20,7 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-be
 h1{font:28px/1.05 var(--px);color:var(--acc);margin:0;text-shadow:0 0 12px #9cff3c66}
 .sig{font:11px/1.4 var(--px);color:var(--dim)}
 </style>
-<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.00</div></header>
+<header><h1>Żabi Skok</h1><div class="sig">autor Adam Bryks 2026 · v1.01</div></header>
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,280px);gap:20px;justify-content:center;max-width:1240px;margin:0 auto;padding:6px 16px 24px}
@@ -48,21 +48,39 @@ aside li{margin:4px 0}
 aside kbd{font:11px var(--px);color:var(--ink);background:#05070f;border:1px solid #2a3570;border-radius:4px;padding:2px 5px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{background:#2a3570;color:var(--ink)}
+.hud .fs{padding:8px 10px;min-height:36px;font-size:10px;background:#2a3570;color:var(--ink)}
+#game:fullscreen{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);border:0;border-radius:0;padding:10px}
+#game:fullscreen .hud{width:min(100vw - 24px,100vh - 70px)}
+#game:fullscreen .screen{width:min(100vw - 24px,100vh - 70px)}
+#game:fullscreen .pad{display:none}
+@media(pointer:coarse){#game:fullscreen .pad{display:grid;position:fixed;right:12px;bottom:12px;opacity:.75}}
+.top{margin:0 0 18px;padding:0;list-style:none;font:11px/1 var(--px)}
+.top li{display:grid;grid-template-columns:2.4em 4em 1fr 3em;gap:6px;padding:6px 0;border-bottom:1px solid #2a3570}
+.top li:first-child{color:#ffd23f}
+.top .s{text-align:end}.top .l{color:var(--dim);text-align:end}
+.top .new{color:var(--acc)}
+.ov .top{width:min(100%,340px);margin:0;text-align:start}
+#nm{font:28px/1 var(--px);width:5.2em;text-align:center;letter-spacing:.3em;text-transform:uppercase;background:#05070f;color:var(--acc);border:3px solid var(--acc);border-radius:8px;padding:12px 8px}
+#nm:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+#nm[hidden]{display:none}
 </style>
 <main>
- <section class="box">
+ <section class="box" id="game">
   <div class="hud">
    <span>Wynik <b id="sc">0</b></span>
    <span class="hi">Rekord <b id="hi">0</b></span>
    <span>Poziom <b id="lv">1</b></span>
    <span>Życia <b id="li">3</b></span>
    <div class="time" title="Czas"><i id="tm"></i></div>
+   <button class="fs" id="fs">Pełny ekran</button>
   </div>
   <div class="screen">
    <canvas id="gra" aria-label="Plansza gry Żabi Skok"></canvas>
    <div class="ov" id="ov">
     <h2 id="ovT">Żabi Skok</h2>
     <p id="ovP">Przeprowadź żabę przez ulicę<br>i rzekę do 5 domków</p>
+    <input id="nm" maxlength="3" autocomplete="off" spellcheck="false" aria-label="Twoje inicjały (3 litery)" hidden>
+    <ol class="top" id="ovL"></ol>
     <button id="go">Start</button>
    </div>
   </div>
@@ -74,12 +92,15 @@ aside kbd{font:11px var(--px);color:var(--ink);background:#05070f;border:1px sol
   </div>
  </section>
  <aside class="box">
+  <h3>Najlepsze wyniki</h3>
+  <ol class="top" id="top"></ol>
   <h3>Sterowanie</h3>
   <ul>
    <li><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> lub <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> – skok</li>
    <li><kbd>Enter</kbd> – start / nowa gra</li>
    <li><kbd>P</kbd> – pauza</li>
    <li><kbd>M</kbd> – dźwięk wł./wył.</li>
+   <li><kbd>F</kbd> – pełny ekran (wyjście: <kbd>Esc</kbd>)</li>
    <li>Na telefonie: przyciski albo przesunięcie palcem</li>
   </ul>
   <h3>Punkty</h3>
